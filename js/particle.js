@@ -68,7 +68,7 @@ export class Particle {
         }
 
         const h = CONFIG.particles.treeHeight;
-        let t = Math.pow(Math.random(), 0.8);
+        let t = Math.pow(Math.random(), CONFIG.particles.shapeExponent || 0.8);
         const y = t * h - h / 2;
 
         const rMax = Math.max(CONFIG.particles.treeRadius * (1.0 - t), 0.5);

@@ -3,6 +3,34 @@
  * 想调效果基本只改这一个文件就够了。
  */
 
+import { THEMES, pickTheme } from './themes.js';
+
+/** 当前主题（默认 pink，可用 ?theme=pink|cyber|gufeng 切换）。 */
+export let THEME = THEMES.pink;
+
+/** 按 URL 选择主题，并把主题色写进 CONFIG.colors（老代码只认 CONFIG）。 */
+export function applyTheme() {
+    THEME = pickTheme();
+    const t = THEME;
+    CONFIG.colors.bg = t.bg;
+    CONFIG.colors.fog = t.fog;
+    CONFIG.colors.champagneGold = t.primary;
+    CONFIG.colors.deepGreen = t.deep;
+    CONFIG.colors.accentRed = t.accent;
+    CONFIG.colors.themePrimary = t.primary;
+    CONFIG.colors.themeSecondary = t.secondary;
+    CONFIG.colors.themeAccent = t.accent;
+    CONFIG.colors.themeDust = t.dust;
+    CONFIG.colors.themeSnow = t.snow;
+    CONFIG.colors.themeFrame = t.frame;
+    CONFIG.particles.treeHeight = t.treeHeight;
+    CONFIG.particles.treeRadius = t.treeRadius;
+    CONFIG.particles.shapeExponent = t.shapeExponent;
+    document.documentElement.dataset.theme = t.id;
+    document.body.dataset.theme = t.id;
+    return t;
+}
+
 export const CONFIG = {
     colors: {
         bg: 0x050d1a,            // 深邃午夜蓝
@@ -27,6 +55,7 @@ export const CONFIG = {
         // count / dustCount / snowCount 由 applyQuality() 在启动时按设备填入
         treeHeight: 24,
         treeRadius: 8,
+        shapeExponent: 0.8,   // 树形指数：越小冠幅越宽（古风梅树 0.6）
     },
 
     render: {

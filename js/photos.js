@@ -2,7 +2,7 @@
  * 照片：加载、做成金框拍立得、沿树身螺旋排布。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, THEME } from './config.js';
 import { mainGroup } from './scene.js';
 import { Particle, particleSystem } from './particle.js';
 import { createPlaceholderTexture } from './utils.js';
@@ -17,13 +17,13 @@ const GOLDEN_ANGLE = Math.PI * (3 - Math.sqrt(5));
 const photoMeshGroup = new THREE.Group();
 const textureLoader = new THREE.TextureLoader();
 
-// 框体几何/材质共享，每张照片只新建一个平面
+// 框体几何共享；材质按主题在加照片时现建（模块加载时主题还没选，不能提前定死）
 const FRAME_GEO = new THREE.BoxGeometry(1.4, 1.4, 0.05);
-const FRAME_MAT = new THREE.MeshStandardMaterial({
-    color: CONFIG.colors.champagneGold,
-    metalness: 1.0,
-    roughness: 0.1,
-});
+function frameMaterial() {
+    return new THREE.MeshStandardMaterial({
+        color: THEME.frame, metalness: 1.0, roughness: 0.1,
+    });
+}
 
 let layoutQueued = false;
 
@@ -43,7 +43,12 @@ export function photoCount() {
  * manifest.json：文件不存在就静默回退到示例图。
  */
 export async function loadInitialPhotos() {
-    const local = await readManifest();
+    // 主题自带照片清单时优先用它（古风只用古装照，粉/赛博用现代装照），
+    // 不读 manifest，避免古风版也挂上现代装照片。
+    const themePhotos = Array.isArray(THEME.photos) ? THEME.photos : [];
+    const local = themePhotos.length
+        ? themePhotos
+        : await readManifest();
 
     if (local.length) {
         await Promise.all(local.map((name) => loadPhoto(`./images/${name}`)));
@@ -106,7 +111,7 @@ export function addPhotoToScene(texture) {
         else width = height * aspect;
     }
 
-    const frame = new THREE.Mesh(FRAME_GEO, FRAME_MAT);
+    const frame = new THREE.Mesh(FRAME_GEO, frameMaterial());
     frame.scale.set(width / 1.2, height / 1.2, 1);
 
     const photo = new THREE.Mesh(

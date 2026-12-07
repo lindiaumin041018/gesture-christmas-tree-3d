@@ -60,17 +60,17 @@ function setupEnvironment() {
 function setupLights() {
     scene.add(new THREE.AmbientLight(0xffffff, 0.6));
 
-    const innerLight = new THREE.PointLight(0xffaa00, 2, 20);
+    const innerLight = new THREE.PointLight(CONFIG.colors.themePrimary || 0xffaa00, 2, 20);
     innerLight.position.set(0, 5, 0);
     mainGroup.add(innerLight);
 
-    const spotGold = new THREE.SpotLight(0xffcc66, 1200);
+    const spotGold = new THREE.SpotLight(CONFIG.colors.themePrimary || 0xffcc66, 1200);
     spotGold.position.set(30, 40, 40);
     spotGold.angle = 0.5;
     spotGold.penumbra = 0.5;
     scene.add(spotGold);
 
-    // 蓝色背光，营造月光感
+    // 背光，营造月光感（赛博用品红，古风用暖蓝）
     const spotBlue = new THREE.SpotLight(0x6688ff, 800);
     spotBlue.position.set(-30, 20, -30);
     scene.add(spotBlue);

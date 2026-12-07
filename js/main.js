@@ -1,7 +1,7 @@
 /**
  * 入口：按顺序搭好场景，先跑起渲染循环，再去后台加载手势模型。
  */
-import { CONFIG, STATE, applyQuality } from './config.js';
+import { CONFIG, STATE, applyQuality, applyTheme, THEME } from './config.js';
 import { initScene, composer, controls, mainGroup, clock } from './scene.js';
 import { createTree, createDust, updateStar } from './tree.js';
 import { createSnow, updateSnow } from './snow.js';
@@ -13,6 +13,8 @@ import { initDemo, isDemoMode, updateDemo } from './demo.js';
 import { particleSystem } from './particle.js';
 
 function boot() {
+    const theme = applyTheme();
+    applyThemeToPage(theme);
     const tier = applyQuality();
     console.info(
         `[tree] 画质档位：${tier}（装饰物 ${CONFIG.particles.count} / 金尘 ${CONFIG.particles.dustCount} / 雪花 ${CONFIG.particles.snowCount}）` +
@@ -91,4 +93,48 @@ function updateRotation(dt) {
     mainGroup.rotation.x = STATE.rotation.x;
 }
 
+/** 把主题标题 / 强调色 / 切换器状态写到页面上。 */
+function applyThemeToPage(theme) {
+    document.title = `${theme.title} · ${theme.titleZh}`;
+    const h1 = document.querySelector('#ui-layer h1');
+    if (h1) {
+        h1.textContent = theme.title;
+        h1.style.background = theme.titleGradient;
+        h1.style.webkitBackgroundClip = 'text';
+        h1.style.backgroundClip = 'text';
+    }
+    document.documentElement.style.setProperty('--theme-accent', theme.accentCss);
+    document.documentElement.style.setProperty('--theme-accent-dim', theme.accentDim);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', '#' + theme.bg.toString(16).padStart(6, '0'));
+    // 切换器按钮高亮当前主题
+    document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.classList.toggle('active', btn.dataset.theme === theme.id);
+    });
+    // 引导文案按主题改（古风不是圣诞树）
+    const onboardTitle = document.querySelector('.onboarding-card h2');
+    if (onboardTitle) {
+        onboardTitle.textContent = theme.id === 'gufeng'
+            ? '用手势控制这棵梅花树'
+            : '用手势控制这棵树';
+    }
+    const gestureSpans = document.querySelectorAll('.gesture-list li > span:last-child');
+    if (theme.id === 'gufeng' && gestureSpans.length >= 2) {
+        gestureSpans[0].textContent = '粒子聚成梅花树';
+        gestureSpans[1].textContent = '花瓣散开，左右移动手掌转动视角';
+    }
+}
+
+/** 主题切换：换 ?theme= 参数后重载（最稳，分享链接也带主题）。 */
+function initThemeSwitcher() {
+    document.querySelectorAll('.theme-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+            const url = new URL(location.href);
+            url.searchParams.set('theme', btn.dataset.theme);
+            location.href = url.toString();
+        });
+    });
+}
+
 boot();
+initThemeSwitcher();
