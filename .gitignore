@@ -16,4 +16,5 @@ images/*
 !images/.gitkeep
 !images/manifest.example.json
 !images/lin-wanqing.webp
+!images/lin-wanqing-gufeng.webp
 !images/manifest.json
