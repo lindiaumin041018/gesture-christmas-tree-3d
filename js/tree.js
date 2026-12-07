@@ -6,55 +6,60 @@
  * 这是中低端设备能跑满帧的关键。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, THEME } from './config.js';
 import { mainGroup, camera, clock } from './scene.js';
 import { Particle, particleSystem, registerInstancedMesh } from './particle.js';
 import { createCaneTexture } from './utils.js';
 
 let star = null;
 
-export function createTree() {
-    const caneCurve = new THREE.CatmullRomCurve3([
-        new THREE.Vector3(0, -0.5, 0),
-        new THREE.Vector3(0, 0.3, 0),
-        new THREE.Vector3(0.1, 0.5, 0),
-        new THREE.Vector3(0.3, 0.4, 0),
-    ]);
+/** 主题色板：每种装饰物对应一种颜色 + 材质。 */
+function themeMaterials() {
+    const t = THEME;
+    const std = (color, opts = {}) => new THREE.MeshStandardMaterial({
+        color, metalness: 0.6, roughness: 0.35,
+        envMapIntensity: 1.5,
+        emissive: color, emissiveIntensity: 0.35, ...opts,
+    });
+    return {
+        pinkBox: std(t.primary),
+        lightPinkBox: std(t.secondary, { metalness: 0.3, roughness: 0.5 }),
+        pinkSphere: new THREE.MeshStandardMaterial({ color: t.primary, metalness: 0.8, roughness: 0.15, emissive: t.primary, emissiveIntensity: 0.5 }),
+        whiteSphere: new THREE.MeshStandardMaterial({ color: 0xffffff, metalness: 0.2, roughness: 0.2, emissive: 0xffffff, emissiveIntensity: 0.4 }),
+        hotPinkSphere: new THREE.MeshStandardMaterial({ color: t.ribbon || t.primary, metalness: 0.8, roughness: 0.1, emissive: t.ribbon || t.primary, emissiveIntensity: 0.8 }),
+        cyanBox: std(t.primary),
+        magentaBox: std(t.secondary, { metalness: 0.3, roughness: 0.5 }),
+        cyanSphere: new THREE.MeshStandardMaterial({ color: t.primary, metalness: 0.8, roughness: 0.15, emissive: t.primary, emissiveIntensity: 0.6 }),
+        magentaSphere: new THREE.MeshStandardMaterial({ color: t.secondary, metalness: 0.8, roughness: 0.1, emissive: t.secondary, emissiveIntensity: 0.8 }),
+        blossomBox: std(t.primary, { metalness: 0.1, roughness: 0.6 }),
+        blossomWhiteBox: std(t.secondary, { metalness: 0.1, roughness: 0.6 }),
+        blossomSphere: new THREE.MeshStandardMaterial({ color: t.primary, metalness: 0.2, roughness: 0.4, emissive: t.primary, emissiveIntensity: 0.45 }),
+        lanternRed: new THREE.MeshPhysicalMaterial({ color: 0xc8102e, metalness: 0.2, roughness: 0.25, clearcoat: 1.0, emissive: 0xc8102e, emissiveIntensity: 0.55 }),
+        goldSphere: new THREE.MeshStandardMaterial({ color: 0xe8b04b, metalness: 1.0, roughness: 0.15, emissive: 0x8a5a00, emissiveIntensity: 0.4 }),
+        // 旧版金色（仅作兜底）
+        gold: std(0xffd966, { metalness: 1.0, roughness: 0.1 }),
+        green: std(0x03180a, { metalness: 0.2, roughness: 0.8 }),
+        red: std(0x990000),
+        cane: new THREE.MeshStandardMaterial({ map: createCaneTexture(), roughness: 0.4 }),
+    };
+}
 
+export function createTree() {
     const geo = {
         sphere: new THREE.SphereGeometry(0.5, 32, 32),
         box: new THREE.BoxGeometry(0.55, 0.55, 0.55),
-        cane: new THREE.TubeGeometry(caneCurve, 16, 0.08, 8, false),
     };
 
-    const mat = {
-        gold: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.champagneGold,
-            metalness: 1.0, roughness: 0.1,
-            envMapIntensity: 2.0,
-            emissive: 0x443300, emissiveIntensity: 0.3,
-        }),
-        green: new THREE.MeshStandardMaterial({
-            color: CONFIG.colors.deepGreen,
-            metalness: 0.2, roughness: 0.8,
-            emissive: 0x002200, emissiveIntensity: 0.2,
-        }),
-        red: new THREE.MeshPhysicalMaterial({
-            color: CONFIG.colors.accentRed,
-            metalness: 0.3, roughness: 0.2, clearcoat: 1.0,
-            emissive: 0x330000,
-        }),
-        cane: new THREE.MeshStandardMaterial({ map: createCaneTexture(), roughness: 0.4 }),
-    };
+    const mat = themeMaterials();
+    const isSphereKey = (k) => k.endsWith('Sphere') || k === 'lanternRed';
 
-    // 每种装饰物的出现权重，加起来是 1
-    const kinds = [
-        { type: 'BOX',          geo: geo.box,    mat: mat.green, weight: 0.40 },
-        { type: 'GOLD_BOX',     geo: geo.box,    mat: mat.gold,  weight: 0.30 },
-        { type: 'GOLD_SPHERE',  geo: geo.sphere, mat: mat.gold,  weight: 0.22 },
-        { type: 'RED',          geo: geo.sphere, mat: mat.red,   weight: 0.05 },
-        { type: 'CANE',         geo: geo.cane,   mat: mat.cane,  weight: 0.03 },
-    ];
+    // 每种装饰物的出现权重来自主题定义
+    const kinds = THEME.kinds.map((k) => ({
+        type: k.key.toUpperCase(),
+        geo: isSphereKey(k.key) ? geo.sphere : geo.box,
+        mat: mat[k.key] || mat.gold,
+        weight: k.weight,
+    }));
 
     // InstancedMesh 的容量必须提前确定，所以先掷骰子决定每种各有几个
     const assignments = rollKinds(kinds, CONFIG.particles.count);
@@ -73,8 +78,77 @@ export function createTree() {
         }
     });
 
-    star = createStar();
+    // 古风：加几根深色梅枝
+    if (THEME.id === 'gufeng') createBranches();
+
+    star = createTopper();
     mainGroup.add(star);
+
+    // 螺旋光带（粉 / 赛博有，古风无）
+    if (THEME.ribbon) createRibbon();
+    // 树底辉光
+    createBaseGlow();
+}
+
+/** 古风梅枝：几根深色弯曲圆柱，从树干向外伸展。 */
+function createBranches() {
+    const mat = new THREE.MeshStandardMaterial({ color: 0x2a1608, roughness: 0.9, metalness: 0.1 });
+    const branchDefs = [
+        { from: [0, -10, 0], to: [-4, -3, 1], r: 0.35 },
+        { from: [0, -6, 0], to: [4, 0, -1], r: 0.3 },
+        { from: [0, -2, 0], to: [-3.5, 4, -2], r: 0.25 },
+        { from: [0, 2, 0], to: [3, 7, 2], r: 0.2 },
+    ];
+    for (const b of branchDefs) {
+        const a = new THREE.Vector3(...b.from);
+        const c = new THREE.Vector3(...b.to);
+        const dir = c.clone().sub(a);
+        const len = dir.length();
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(b.r * 0.6, b.r, len, 8), mat);
+        mesh.position.copy(a).add(c).multiplyScalar(0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+        mainGroup.add(mesh);
+    }
+    // 主干
+    const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.5, 0.8, CONFIG.particles.treeHeight * 0.55, 8),
+        mat
+    );
+    trunk.position.set(0, -CONFIG.particles.treeHeight * 0.28, 0);
+    mainGroup.add(trunk);
+}
+
+/** 螺旋光带：绕树 2.5 圈的发光管。 */
+function createRibbon() {
+    const pts = [];
+    const turns = 2.5;
+    const h = CONFIG.particles.treeHeight;
+    for (let i = 0; i <= 120; i++) {
+        const t = i / 120;
+        const y = -h / 2 + t * h;
+        const r = Math.max(CONFIG.particles.treeRadius * (1.0 - t), 0.6) + 0.9;
+        const a = t * turns * Math.PI * 2;
+        pts.push(new THREE.Vector3(Math.cos(a) * r, y, Math.sin(a) * r));
+    }
+    const curve = new THREE.CatmullRomCurve3(pts);
+    const geo = new THREE.TubeGeometry(curve, 200, 0.12, 8, false);
+    const mat = new THREE.MeshBasicMaterial({ color: THEME.ribbon, transparent: true, opacity: 0.9 });
+    const ribbon = new THREE.Mesh(geo, mat);
+    ribbon.name = 'ribbon';
+    mainGroup.add(ribbon);
+}
+
+/** 树底辉光圆盘。 */
+function createBaseGlow() {
+    const geo = new THREE.CircleGeometry(CONFIG.particles.treeRadius * 1.1, 48);
+    const mat = new THREE.MeshBasicMaterial({
+        color: THEME.baseGlow, transparent: true, opacity: 0.28,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide,
+    });
+    const disc = new THREE.Mesh(geo, mat);
+    disc.rotation.x = -Math.PI / 2;
+    disc.position.y = -CONFIG.particles.treeHeight / 2 - 0.6;
+    mainGroup.add(disc);
 }
 
 /** 按权重把 total 个名额分配给各种装饰物。 */
@@ -110,46 +184,68 @@ function makeInstancedMesh(geometry, material, count) {
 export function updateStar() {
     if (!star) return;
 
-    star.lookAt(camera.position);
+    // 尖顶（粉）和灯笼（古风）是立体物，不需要正对镜头；只有扁平星需要 billboard
+    if (THEME.topper === 'wireStar') star.lookAt(camera.position);
 
-    // 轻微的明暗呼吸，让树顶不至于死板
-    star.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(clock.elapsedTime * 1.6);
+    // 轻微的明暗呼吸，让树顶不至于死板（尖顶也适用）
+    if (star.material && star.material.emissiveIntensity !== undefined) {
+        star.material.emissiveIntensity = 1.0 + 0.35 * Math.sin(clock.elapsedTime * 1.6);
+    }
+}
+
+/** 树顶饰：按主题来——粉=尖顶（无星）、赛博=线框星、古风=红灯笼。 */
+function createTopper() {
+    const topY = CONFIG.particles.treeHeight / 2 + 1.2;
+    if (THEME.topper === 'tip') {
+        const geo = new THREE.ConeGeometry(0.9, 2.6, 32);
+        const mat = new THREE.MeshStandardMaterial({
+            color: THEME.primary, emissive: THEME.primary, emissiveIntensity: 1.0,
+            metalness: 0.6, roughness: 0.2,
+        });
+        const tip = new THREE.Mesh(geo, mat);
+        tip.position.set(0, topY, 0);
+        return tip;
+    }
+    if (THEME.topper === 'wireStar') {
+        const shape = new THREE.Shape();
+        const points = 5;
+        for (let i = 0; i < points * 2; i++) {
+            const angle = (i * Math.PI) / points + Math.PI / 2;
+            const r = i % 2 === 0 ? 1.5 : 0.7;
+            const x = Math.cos(angle) * r;
+            const y = Math.sin(angle) * r;
+            if (i === 0) shape.moveTo(x, y);
+            else shape.lineTo(x, y);
+        }
+        shape.closePath();
+        const geo = new THREE.EdgesGeometry(new THREE.ExtrudeGeometry(shape, { depth: 0.2, bevelEnabled: false }));
+        const mat = new THREE.LineBasicMaterial({ color: THEME.primary });
+        const starMesh = new THREE.LineSegments(geo, mat);
+        starMesh.position.set(0, topY, 0);
+        // 线框没有 emissive，呼吸效果由 updateStar 的守卫跳过
+        return starMesh;
+    }
+    // lantern：红灯笼（球 + 金顶 + 金底），挂在花冠顶端，离花冠近一点
+    const group = new THREE.Group();
+    const body = new THREE.Mesh(
+        new THREE.SphereGeometry(1.1, 24, 18),
+        new THREE.MeshPhysicalMaterial({ color: 0xc8102e, emissive: 0xc8102e, emissiveIntensity: 0.7, roughness: 0.3, clearcoat: 1 })
+    );
+    body.scale.y = 1.25;
+    const capMat = new THREE.MeshStandardMaterial({ color: 0xe8b04b, metalness: 1, roughness: 0.2, emissive: 0x8a5a00, emissiveIntensity: 0.5 });
+    const capTop = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 0.3, 16), capMat);
+    capTop.position.y = 1.45;
+    const capBottom = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.35, 0.3, 16), capMat);
+    capBottom.position.y = -1.45;
+    const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.9, 8), capMat);
+    tassel.position.y = -2.0;
+    group.add(body, capTop, capBottom, tassel);
+    group.position.set(0, CONFIG.particles.treeHeight / 2 + 0.2, 0);
+    return group;
 }
 
 function createStar() {
-    const shape = new THREE.Shape();
-    const points = 5;
-    const outerRadius = 1.5;
-    const innerRadius = 0.7;
-
-    for (let i = 0; i < points * 2; i++) {
-        const angle = (i * Math.PI) / points + Math.PI / 2;
-        const r = i % 2 === 0 ? outerRadius : innerRadius;
-        const x = Math.cos(angle) * r;
-        const y = Math.sin(angle) * r;
-        if (i === 0) shape.moveTo(x, y);
-        else shape.lineTo(x, y);
-    }
-    shape.closePath();
-
-    const geometry = new THREE.ExtrudeGeometry(shape, {
-        depth: 0.4,
-        bevelEnabled: true,
-        bevelThickness: 0.1,
-        bevelSize: 0.1,
-        bevelSegments: 2,
-    });
-    geometry.center();
-
-    const material = new THREE.MeshStandardMaterial({
-        color: 0xffdd88,
-        emissive: 0xffaa00, emissiveIntensity: 1.0,
-        metalness: 1.0, roughness: 0,
-    });
-
-    const star = new THREE.Mesh(geometry, material);
-    star.position.set(0, CONFIG.particles.treeHeight / 2 + 1.2, 0);
-    return star;
+    return createTopper();
 }
 
 /** 悬浮的金色尘埃，只在「散开」状态下可见。 */
@@ -158,7 +254,7 @@ export function createDust() {
     if (!count) return;
 
     const geometry = new THREE.TetrahedronGeometry(0.08, 0);
-    const material = new THREE.MeshBasicMaterial({ color: 0xffeebb, transparent: true, opacity: 0.8 });
+    const material = new THREE.MeshBasicMaterial({ color: THEME.dust, transparent: true, opacity: 0.8 });
     const instanced = makeInstancedMesh(geometry, material, count);
 
     for (let i = 0; i < count; i++) {

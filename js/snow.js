@@ -2,7 +2,7 @@
  * 飘雪。挂在 scene 而非 mainGroup 上，所以树旋转时雪不会跟着转。
  */
 import * as THREE from 'three';
-import { CONFIG } from './config.js';
+import { CONFIG, THEME } from './config.js';
 import { scene, clock } from './scene.js';
 import { createSnowflakeTexture } from './utils.js';
 
@@ -38,8 +38,8 @@ export function createSnow() {
     geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
 
     const material = new THREE.PointsMaterial({
-        color: 0xffffff,
-        size: 0.4,
+        color: THEME.snow,
+        size: THEME.id === 'gufeng' ? 0.55 : 0.4, // 古风：花瓣更大一点
         map: createSnowflakeTexture(),
         transparent: true,
         opacity: 0.8,
